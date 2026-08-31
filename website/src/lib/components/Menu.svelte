@@ -74,6 +74,9 @@
     import { boundsManager } from '$lib/logic/bounds';
     import { tick, onMount } from 'svelte';
     import { allowedPastes } from '$lib/components/file-list/sortable-file-list';
+    import DriveAuth from '$lib/components/drive/DriveAuth.svelte';
+    import DriveFilePicker from '$lib/components/drive/DriveFilePicker.svelte';
+    import { driveConnected } from '$lib/drive/auth';
 
     const {
         distanceUnits,
@@ -108,6 +111,7 @@
 
     let layerSettingsOpen = $state(false);
     let fullscreen = $state(false);
+    let drivePickerOpen = $state(false);
 
     function toggleFullscreen() {
         if (!document.fullscreenElement) {
@@ -152,6 +156,12 @@
                         {i18n._('menu.open')}
                         <Shortcut key="O" ctrl={true} />
                     </Menubar.Item>
+                    {#if $driveConnected}
+                        <Menubar.Item onclick={() => (drivePickerOpen = !drivePickerOpen)}>
+                            <FolderOpen size="16" class="text-blue-500" />
+                            Open from Drive
+                        </Menubar.Item>
+                    {/if}
                     <Menubar.Separator />
                     <Menubar.Item
                         onclick={fileActions.duplicateSelection}
@@ -555,12 +565,21 @@
                     <Heart size="16" class="ml-1" fill="var(--support)" />
                 </span>
             </Button>
+            <DriveAuth />
         </div>
     </div>
 </div>
 
 <Export />
 <LayerControlSettings bind:open={layerSettingsOpen} />
+
+{#if drivePickerOpen}
+    <div class="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+        <div class="bg-background rounded-lg shadow-xl border">
+            <DriveFilePicker onClose={() => (drivePickerOpen = false)} />
+        </div>
+    </div>
+{/if}
 
 <svelte:window
     on:keydown={(e) => {

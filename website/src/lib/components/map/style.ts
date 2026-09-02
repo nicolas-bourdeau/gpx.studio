@@ -211,7 +211,7 @@ export class StyleManager {
 
     async get(styleInfo: StyleSpecification | string): Promise<StyleSpecification> {
         if (typeof styleInfo === 'string') {
-            let styleUrl = styleInfo as string;
+            let styleUrl = styleInfo.replace(maptilerKeyPlaceHolder, this._maptilerKey);
             const response = await fetch(styleUrl, { cache: 'force-cache' });
             if (!response.ok) {
                 throw new Error(`HTTP error fetching style "${styleInfo}": ${response.status}`);

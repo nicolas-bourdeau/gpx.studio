@@ -11,7 +11,11 @@ function getModule(language: string | undefined, guide: string) {
         : import(`./../lib/docs/${language}/${guide}.mdx`);
 }
 
-export async function load({ params }) {
+export async function load({ params, url }) {
+    if (url.pathname.endsWith('/favicon.ico')) {
+        return { guideTitles: {} };
+    }
+
     const { language } = params;
 
     const guideTitles: Record<string, string> = {};

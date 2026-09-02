@@ -11,7 +11,8 @@ import { tick } from 'svelte';
 import { ANCHOR_LAYER_KEY, StyleManager } from '$lib/components/map/style';
 import { MapLayerEventManager } from '$lib/components/map/map-layer-event-manager';
 
-const { treeFileView, elevationProfile, bottomPanelSize, rightPanelSize, distanceUnits } = settings;
+const { treeFileView, elevationProfile, bottomPanelSize, rightPanelSize, distanceUnits, mapView } =
+    settings;
 
 let fitBoundsOptions: maplibregl.MapOptions['fitBoundsOptions'] = {
     maxZoom: 15,
@@ -43,6 +44,10 @@ export class MapLibreGLMap {
         maplibregl.setWorkerUrl(workerUrl);
         this._maptilerKey = maptilerKey;
         this._styleManager = new StyleManager(this._mapStore, this._maptilerKey);
+
+        // restore the last viewed location when there is no location hash in the URL to apply
+        const savedView = window.location.hash.length === 0 ? get(mapView) : undefined;
+
         const map = new maplibregl.Map({
             container: 'map',
             style: {
@@ -53,7 +58,10 @@ export class MapLibreGLMap {
                 sources: {},
                 layers: [],
             },
-            zoom: 0,
+            center: savedView?.center ?? [0, 0],
+            zoom: savedView?.zoom ?? 0,
+            pitch: savedView?.pitch ?? 0,
+            bearing: savedView?.bearing ?? 0,
             hash: hash,
             boxZoom: false,
             maxPitch: 90,
@@ -123,6 +131,14 @@ export class MapLibreGLMap {
             scaleControl.setUnit(get(distanceUnits));
         });
         map.on('style.load', this.callOnLoadBinded);
+        map.on('moveend', () => {
+            mapView.set({
+                center: map.getCenter().toArray() as [number, number],
+                zoom: map.getZoom(),
+                pitch: map.getPitch(),
+                bearing: map.getBearing(),
+            });
+        });
 
         this._unsubscribes.push(treeFileView.subscribe(() => this.resize()));
         this._unsubscribes.push(elevationProfile.subscribe(() => this.resize()));

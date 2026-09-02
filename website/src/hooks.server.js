@@ -3,6 +3,10 @@ import { languages } from '$lib/languages';
 import { getURLForLanguage } from '$lib/utils';
 
 export async function handle({ event, resolve }) {
+    if (event.url.pathname.endsWith('/favicon.ico')) {
+        return resolve(event);
+    }
+
     const language = event.params.language ?? 'en';
     const strings = await import(`./locales/${language}.json`);
 

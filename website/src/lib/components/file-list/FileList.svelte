@@ -11,6 +11,7 @@
     import { createFile, pasteSelection } from '$lib/logic/file-actions';
     import { selection, copied } from '$lib/logic/selection';
     import { allowedPastes } from './sortable-file-list';
+    import DriveFileList from '$lib/components/drive/DriveFileList.svelte';
 
     let {
         orientation,
@@ -55,6 +56,7 @@
         {style}
     >
         <FileListNode node={$fileStateCollection} item={new ListRootItem()} />
+        <DriveFileList />
         {#if orientation === 'vertical'}
             <ContextMenu.Root>
                 <ContextMenu.Trigger class="grow" />

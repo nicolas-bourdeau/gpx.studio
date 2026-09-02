@@ -18,6 +18,7 @@ export class Database extends Dexie {
         { query: string; id: number; poi: GeoJSON.Feature },
         [string, number]
     >;
+    driveFileIds!: Dexie.Table<{ appFileId: string; driveFileId: string }, string>;
 
     constructor() {
         super('Database', {
@@ -30,6 +31,15 @@ export class Database extends Dexie {
             settings: '',
             overpasstiles: '[query+x+y],[x+y]',
             overpassdata: '[query+id]',
+        });
+        this.version(2).stores({
+            fileids: ',&fileid',
+            files: '',
+            patches: ',patch',
+            settings: '',
+            overpasstiles: '[query+x+y],[x+y]',
+            overpassdata: '[query+id]',
+            driveFileIds: 'appFileId,driveFileId',
         });
     }
 }

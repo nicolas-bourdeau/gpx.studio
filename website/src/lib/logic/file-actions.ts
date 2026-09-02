@@ -99,6 +99,7 @@ export async function loadFiles(list: FileList | File[]) {
     let ids = fileActions.addMultiple(files);
     selection.selectFileWhenLoaded(ids[0]);
     boundsManager.fitBoundsOnLoad(ids);
+    return ids;
 }
 
 export async function loadFile(file: File): Promise<GPXFile | null> {
@@ -771,6 +772,9 @@ export const fileActions = {
         if (get(selection).size === 0) {
             return;
         }
+        if (!confirm('Delete the selected items from the local app? They will remain in Google Drive.')) {
+            return;
+        }
         fileActionManager.applyGlobal((draft) => {
             selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
                 if (level === ListLevel.FILE) {
@@ -879,6 +883,9 @@ export const fileActions = {
         if (get(selection).size === 0) {
             return;
         }
+        if (!confirm('Delete the selected files from the local app? They will remain in Google Drive.')) {
+            return;
+        }
         fileActionManager.applyGlobal((draft) => {
             selection.applyToOrderedSelectedItemsFromFile((fileId, level, items) => {
                 draft.delete(fileId);
@@ -886,6 +893,9 @@ export const fileActions = {
         });
     },
     deleteAllFiles: () => {
+        if (!confirm('Delete all local files? They will remain in Google Drive.')) {
+            return;
+        }
         fileActionManager.applyGlobal((draft) => {
             draft.clear();
         });

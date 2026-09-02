@@ -31,10 +31,10 @@ import bikerouterGravel from './custom/bikerouter-gravel.json';
 export const maptilerKeyPlaceHolder = 'MAPTILER_KEY';
 
 export const basemaps: { [key: string]: string | StyleSpecification } = {
-    libertyTopo: 'https://styles.gpx.studio/liberty-topo.json',
-    libertySatellite: 'https://styles.gpx.studio/liberty-satellite.json',
-    osm: 'https://styles.gpx.studio/osm.json',
-    osmTopo: 'https://styles.gpx.studio/osm-topo.json',
+    libertyTopo: `https://api.maptiler.com/maps/outdoor-v2/style.json?key=${maptilerKeyPlaceHolder}`,
+    libertySatellite: `https://api.maptiler.com/maps/hybrid/style.json?key=${maptilerKeyPlaceHolder}`,
+    osm: `https://api.maptiler.com/maps/streets-v2/style.json?key=${maptilerKeyPlaceHolder}`,
+    osmTopo: `https://api.maptiler.com/maps/topo-v2/style.json?key=${maptilerKeyPlaceHolder}`,
     esriSatellite: {
         version: 8,
         sources: {
@@ -1489,7 +1489,7 @@ export const overpassQueryData: Record<string, OverpassQueryData> = {
 export const terrainSources: { [key: string]: RasterDEMSourceSpecification } = {
     mapterhorn: {
         type: 'raster-dem',
-        url: 'https://tiles.gpx.studio/mapterhorn.json',
+        url: 'https://tiles.mapterhorn.com/tilejson.json',
         encoding: 'terrarium',
     },
 };

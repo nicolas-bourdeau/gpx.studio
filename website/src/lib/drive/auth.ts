@@ -8,7 +8,7 @@ import { writable, get, derived } from 'svelte/store';
 import { browser } from '$app/environment';
 import { env } from '$env/dynamic/public';
 
-export const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive.file';
+export const DRIVE_SCOPES = 'https://www.googleapis.com/auth/drive';
 
 // ---------------------------------------------------------------------------
 // State
@@ -79,6 +79,7 @@ declare global {
 type GISTokenClient = ReturnType<NonNullable<typeof window.google>['accounts']['oauth2']['initTokenClient']>;
 
 let tokenClientPromise: Promise<GISTokenClient> | null = null;
+const connectionCallbacks: (() => void)[] = [];
 
 function ensureGISLoaded(): Promise<void> {
     if (!browser) return Promise.resolve();
@@ -127,6 +128,7 @@ async function getTokenClient() {
                     expires_at: Date.now() + response.expires_in * 1000 - 60_000, // 1-min buffer
                 };
                 driveToken.set(info);
+                connectionCallbacks.splice(0).forEach((callback) => callback());
             },
             error_callback: (error) => {
                 console.error('GIS error_callback:', error);
@@ -141,7 +143,8 @@ async function getTokenClient() {
 // ---------------------------------------------------------------------------
 
 /** Open the Google consent popup to acquire an access token. */
-export async function connectDrive() {
+export async function connectDrive(onConnected?: () => void) {
+    if (onConnected) connectionCallbacks.push(onConnected);
     const client = await getTokenClient();
     client.requestAccessToken({ prompt: 'consent' });
 }

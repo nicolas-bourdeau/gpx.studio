@@ -10,6 +10,7 @@ const DRIVE_API = 'https://www.googleapis.com/drive/v3';
 const UPLOAD_API = 'https://www.googleapis.com/upload/drive/v3';
 const GPX_MIME = 'application/gpx+xml';
 const APP_FOLDER_NAME = 'gpx.studio';
+export const DRIVE_ROOT_ID = 'root';
 
 // ---------------------------------------------------------------------------
 // Internal helpers
@@ -86,6 +87,19 @@ export async function listDriveFiles(folderId: string | null = null): Promise<Dr
     const params = new URLSearchParams({
         q: `'${resolvedFolder}' in parents and mimeType='${GPX_MIME}' and trashed=false`,
         fields: 'files(id,name,mimeType,modifiedTime)',
+        orderBy: 'name',
+        spaces: 'drive',
+    });
+    const resp = await driveRequest(`${DRIVE_API}/files?${params}`);
+    const { files } = (await resp.json()) as { files: DriveFile[] };
+    return files;
+}
+
+/** List GPX files currently in the user's Drive Trash. */
+export async function listTrashedDriveFiles(): Promise<DriveFile[]> {
+    const params = new URLSearchParams({
+        q: `mimeType='${GPX_MIME}' and trashed=true`,
+        fields: 'files(id,name,mimeType,modifiedTime,parents)',
         orderBy: 'name',
         spaces: 'drive',
     });
@@ -217,5 +231,14 @@ export async function trashDriveFile(driveFileId: string): Promise<void> {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ trashed: true }),
+    });
+}
+
+/** Restore a GPX file from Drive Trash. */
+export async function restoreDriveFile(driveFileId: string): Promise<void> {
+    await driveRequest(`${DRIVE_API}/files/${driveFileId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trashed: false }),
     });
 }

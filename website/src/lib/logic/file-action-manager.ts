@@ -12,7 +12,7 @@ import {
     type Writable,
 } from 'svelte/store';
 import { selection } from '$lib/logic/selection';
-import { scheduleSave, deleteFileFromDrive } from '$lib/drive/sync';
+import { scheduleSave } from '$lib/drive/sync';
 
 const MAX_PATCHES = 100;
 
@@ -156,11 +156,6 @@ export class FileActionManager {
         updatedFileIds.forEach((id) => {
             scheduleSave(id, () => newFiles.get(id));
         });
-        // Trash deleted files from Drive.
-        deletedFileIds.forEach((id) => {
-            deleteFileFromDrive(id);
-        });
-
         // @ts-ignore
         return this._db.transaction('rw', this._db.fileids, this._db.files, async () => {
             if (updatedFileIds.length > 0) {

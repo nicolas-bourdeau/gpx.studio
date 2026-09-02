@@ -565,7 +565,10 @@
                     <Heart size="16" class="ml-1" fill="var(--support)" />
                 </span>
             </Button>
-            <DriveAuth />
+            <DriveAuth
+                onConnected={() => (drivePickerOpen = true)}
+                onManage={() => (drivePickerOpen = true)}
+            />
         </div>
     </div>
 </div>

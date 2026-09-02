@@ -8,11 +8,19 @@
  */
 
 import { get, writable } from 'svelte/store';
+import { browser } from '$app/environment';
 import { driveConnected } from './auth';
-import { uploadDriveFile, updateDriveFile, downloadDriveFile, trashDriveFile } from './api';
+import {
+    uploadDriveFile,
+    updateDriveFile,
+    downloadDriveFile,
+    trashDriveFile,
+    type DriveFile,
+} from './api';
 import { db } from '$lib/db';
 import type { GPXFile } from 'gpx';
 import { buildGPX, parseGPX } from 'gpx';
+import { fileActions, getFileIds } from '$lib/logic/file-actions';
 
 // ---------------------------------------------------------------------------
 // Sync status store (for UI feedback)
@@ -21,8 +29,13 @@ import { buildGPX, parseGPX } from 'gpx';
 export type SyncStatus = 'idle' | 'syncing' | 'error' | 'offline';
 
 export const syncStatus = writable<SyncStatus>('idle');
+export const fileSyncStatus = writable<Record<string, SyncStatus>>({});
 
 const syncErrors = writable<Record<string, string>>({});
+
+function setFileSyncStatus(fileId: string, status: SyncStatus) {
+    fileSyncStatus.update((states) => ({ ...states, [fileId]: status }));
+}
 
 export function getSyncError(fileId: string): string | undefined {
     return get(syncErrors)[fileId];
@@ -66,6 +79,8 @@ async function removeDriveId(appFileId: string): Promise<void> {
 export function scheduleSave(appFileId: string, getFile: () => GPXFile | undefined) {
     if (!get(driveConnected)) return;
 
+    setFileSyncStatus(appFileId, 'syncing');
+
     const existing = pendingTimers.get(appFileId);
     if (existing) clearTimeout(existing);
 
@@ -104,7 +119,7 @@ async function saveFileToDrive(
         if (driveId) {
             await updateDriveFile(driveId, gpxContent);
         } else {
-            const newDriveId = await uploadDriveFile(name, gpxContent);
+            const newDriveId = await uploadDriveFile(name, gpxContent, getSavedFolderId());
             await setDriveId(appFileId, newDriveId);
         }
 
@@ -114,10 +129,12 @@ async function saveFileToDrive(
             return copy;
         });
         syncStatus.set('idle');
+        setFileSyncStatus(appFileId, 'idle');
     } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         syncErrors.update((e) => ({ ...e, [appFileId]: msg }));
         syncStatus.set('error');
+        setFileSyncStatus(appFileId, 'error');
         console.error(`[Drive] save failed for ${appFileId}:`, err);
     }
 }
@@ -137,13 +154,42 @@ export async function loadFileFromDrive(appFileId: string): Promise<GPXFile | nu
 
     try {
         syncStatus.set('syncing');
+        setFileSyncStatus(appFileId, 'syncing');
         const gpxContent = await downloadDriveFile(driveId);
         const parsed = parseGPX(gpxContent);
         syncStatus.set('idle');
+        setFileSyncStatus(appFileId, 'idle');
         return parsed;
     } catch (err) {
         console.error(`[Drive] load failed for ${appFileId}:`, err);
         syncStatus.set('error');
+        setFileSyncStatus(appFileId, 'error');
+        return null;
+    }
+}
+
+/** Download a Drive file into the local tree and preserve its Drive mapping. */
+export async function loadDriveFile(file: DriveFile): Promise<string | null> {
+    if (!get(driveConnected)) return null;
+
+    setFileSyncStatus(file.id, 'syncing');
+    syncStatus.set('syncing');
+    try {
+        const gpxContent = await downloadDriveFile(file.id);
+        const parsed = parseGPX(gpxContent);
+        parsed.metadata ??= {};
+        parsed.metadata.name ||= file.name.replace(/\.gpx$/i, '');
+        const appFileId = getFileIds(1)[0];
+        parsed._data.id = appFileId;
+        fileActions.add(parsed);
+        await setDriveId(appFileId, file.id);
+        setFileSyncStatus(file.id, 'idle');
+        syncStatus.set('idle');
+        return appFileId;
+    } catch (err) {
+        setFileSyncStatus(file.id, 'error');
+        syncStatus.set('error');
+        console.error(`[Drive] download failed for ${file.id}:`, err);
         return null;
     }
 }
@@ -172,6 +218,9 @@ export async function deleteFileFromDrive(appFileId: string): Promise<void> {
 // ---------------------------------------------------------------------------
 
 const FOLDER_KEY = 'gpxstudio_drive_folder';
+export const savedFolderId = writable<string | null>(null);
+
+if (browser) savedFolderId.set(localStorage.getItem(FOLDER_KEY));
 
 export function getSavedFolderId(): string | null {
     try {
@@ -184,5 +233,17 @@ export function getSavedFolderId(): string | null {
 export function saveFolderId(id: string) {
     try {
         localStorage.setItem(FOLDER_KEY, id);
+        savedFolderId.set(id);
     } catch {}
+}
+
+export function clearSavedFolderId() {
+    try {
+        localStorage.removeItem(FOLDER_KEY);
+        savedFolderId.set(null);
+    } catch {}
+}
+
+export async function getDriveMappings() {
+    return db.driveFileIds.toArray().catch(() => []);
 }

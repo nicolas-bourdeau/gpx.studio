@@ -1,9 +1,8 @@
 <script lang="ts">
     import { onMount } from 'svelte';
-    import { driveConnected } from '$lib/drive/auth';
-    import { listDriveFiles, listDriveFolders, createDriveFolder, type DriveFile } from '$lib/drive/api';
-    import { getSavedFolderId, saveFolderId } from '$lib/drive/sync';
-    import { loadFiles } from '$lib/logic/file-actions';
+    import { disconnectDrive, driveConnected } from '$lib/drive/auth';
+    import { DRIVE_ROOT_ID, listDriveFiles, listDriveFolders, listTrashedDriveFiles, restoreDriveFile, createDriveFolder, type DriveFile } from '$lib/drive/api';
+    import { clearSavedFolderId, getSavedFolderId, loadDriveFile, saveFolderId } from '$lib/drive/sync';
     import { Folder, File as FileDoc, Plus, ChevronRight, X } from '@lucide/svelte';
     import { Button } from '$lib/components/ui/button';
 
@@ -16,6 +15,10 @@
     let loading = $state(false);
     let newFolderName = $state('');
     let showNewFolder = $state(false);
+    let browsingMyDrive = $state(false);
+    let showTrash = $state(false);
+    let trashedFiles = $state<DriveFile[]>([]);
+    let restoringFileId = $state<string | null>(null);
 
     const connected = driveConnected;
 
@@ -32,6 +35,22 @@
         }
     }
 
+    async function refreshTrash() {
+        loading = true;
+        try {
+            trashedFiles = await listTrashedDriveFiles();
+        } finally {
+            loading = false;
+        }
+    }
+
+    async function restoreFile(file: DriveFile) {
+        restoringFileId = file.id;
+        await restoreDriveFile(file.id);
+        trashedFiles = trashedFiles.filter((item) => item.id !== file.id);
+        restoringFileId = null;
+    }
+
     onMount(refresh);
 
     function navigateInto(folder: DriveFile) {
@@ -40,16 +59,25 @@
         refresh();
     }
 
+    function browseMyDrive() {
+        browsingMyDrive = true;
+        folderStack = [{ id: null, name: 'gpx.studio' }];
+        currentFolderId = DRIVE_ROOT_ID;
+        refresh();
+    }
+
     function navigateBack() {
         const parent = folderStack.at(-1);
         if (!parent) return;
         folderStack = folderStack.slice(0, -1);
         currentFolderId = parent.id === '__root__' ? null : parent.id;
+        if (currentFolderId === null) browsingMyDrive = false;
         refresh();
     }
 
     function setAsDefault() {
         if (currentFolderId) saveFolderId(currentFolderId);
+        else clearSavedFolderId();
     }
 
     async function handleCreateFolder() {
@@ -61,21 +89,25 @@
     }
 
     async function openDriveFile(file: DriveFile) {
-        const { downloadDriveFile } = await import('$lib/drive/api');
-        const gpxContent = await downloadDriveFile(file.id);
-        const blob = new Blob([gpxContent], { type: 'application/gpx+xml' });
-        const f = new File([blob], file.name, { type: 'application/gpx+xml' });
-        await loadFiles([f] as unknown as FileList);
+        await loadDriveFile(file);
         onClose?.();
+    }
+
+    function toggleTrash() {
+        showTrash = !showTrash;
+        if (showTrash) refreshTrash();
     }
 </script>
 
 <div class="flex flex-col gap-2 p-4 min-w-[320px]">
     <div class="flex items-center justify-between mb-2">
         <h3 class="font-semibold text-sm">Google Drive — gpx.studio</h3>
-        {#if onClose}
-            <Button variant="ghost" size="icon" onclick={onClose}><X size="16" /></Button>
-        {/if}
+        <div class="flex items-center gap-1">
+            <Button size="sm" variant="ghost" onclick={disconnectDrive}>Disconnect</Button>
+            {#if onClose}
+                <Button variant="ghost" size="icon" onclick={onClose}><X size="16" /></Button>
+            {/if}
+        </div>
     </div>
 
     <!-- Breadcrumb -->
@@ -85,7 +117,27 @@
         </button>
     {/if}
 
-    {#if loading}
+    {#if showTrash}
+        <div class="flex items-center justify-between">
+            <button class="text-xs text-muted-foreground hover:underline" onclick={toggleTrash}>Back to folders</button>
+            <span class="text-xs font-semibold">Drive Trash</span>
+        </div>
+        {#if loading}
+            <p class="text-xs text-muted-foreground">Loading trash...</p>
+        {:else if trashedFiles.length === 0}
+            <p class="text-xs text-muted-foreground italic">No deleted GPX files found</p>
+        {:else}
+            {#each trashedFiles as file}
+                <div class="flex items-center gap-2 text-sm rounded px-2 py-1">
+                    <FileDoc size="16" class="text-blue-500" />
+                    <span class="truncate flex-1">{file.name}</span>
+                    <Button size="sm" variant="outline" onclick={() => restoreFile(file)} disabled={restoringFileId === file.id}>
+                        {restoringFileId === file.id ? 'Restoring...' : 'Restore'}
+                    </Button>
+                </div>
+            {/each}
+        {/if}
+    {:else if loading}
         <p class="text-xs text-muted-foreground">Loading…</p>
     {:else}
         <!-- Folders -->
@@ -116,6 +168,10 @@
         {/if}
     {/if}
 
+    {#if !showTrash}
+        <Button size="sm" variant="ghost" onclick={toggleTrash}>View Drive Trash</Button>
+    {/if}
+
     <!-- New folder -->
     {#if showNewFolder}
         <div class="flex gap-1 mt-1">
@@ -133,8 +189,11 @@
             <Button size="sm" variant="outline" onclick={() => { showNewFolder = true; }}>
                 <Plus size="14" /> New folder
             </Button>
-            {#if currentFolderId}
-                <Button size="sm" variant="outline" onclick={setAsDefault}>Use as default</Button>
+            <Button size="sm" variant="outline" onclick={setAsDefault}>
+                {currentFolderId ? 'Use this folder for new files' : 'Use gpx.studio root for new files'}
+            </Button>
+            {#if !browsingMyDrive && !currentFolderId}
+                <Button size="sm" variant="outline" onclick={browseMyDrive}>Browse My Drive</Button>
             {/if}
         </div>
     {/if}

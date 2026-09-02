@@ -4,6 +4,7 @@
     import { Cloud, CloudOff, Loader } from '@lucide/svelte';
     import { Button } from '$lib/components/ui/button';
 
+    let { onConnected, onManage }: { onConnected?: () => void; onManage?: () => void } = $props();
     const connected = driveConnected;
     const status = syncStatus;
 </script>
@@ -12,8 +13,8 @@
     <Button
         variant="ghost"
         size="sm"
-        onclick={disconnectDrive}
-        title="Disconnect Google Drive"
+        onclick={onManage}
+        title="Google Drive settings"
         class="gap-1"
     >
         {#if $status === 'syncing'}
@@ -29,7 +30,7 @@
     <Button
         variant="ghost"
         size="sm"
-        onclick={connectDrive}
+        onclick={() => connectDrive(onConnected)}
         title="Connect Google Drive for auto-save"
         class="gap-1"
     >
